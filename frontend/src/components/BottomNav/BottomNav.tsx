@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import styles from "./BottomNav.module.css";
+import { useAuth } from "@/contexts/AuthContext";
 
 const NAV_ITEMS = [
   { to: "/", icon: "home", label: "Início" },
@@ -10,9 +11,18 @@ const NAV_ITEMS = [
 ] as const;
 
 export function BottomNav() {
+  const { user } = useAuth();
+
+  const navItems = [
+    ...NAV_ITEMS,
+    ...(user?.isAdmin
+      ? [{ to: "/admin", icon: "admin_panel_settings", label: "Admin" }]
+      : []),
+  ];
+
   return (
     <nav className={styles.nav}>
-      {NAV_ITEMS.map((item) => (
+      {navItems.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
