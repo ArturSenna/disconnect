@@ -60,8 +60,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updateUser = useCallback((updatedUser: Usuario) => {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
-    setUser(updatedUser);
+    setUser((currentUser) => {
+      const userWithToken = updatedUser.token
+        ? updatedUser
+        : { ...updatedUser, token: currentUser?.token };
+
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(userWithToken));
+      return userWithToken;
+    });
   }, []);
 
   const logout = useCallback(() => {

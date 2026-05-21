@@ -327,6 +327,184 @@
   margin-bottom: var(--space-2);
 }
 
+/* Reviews */
+.reviewSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-4);
+}
+
+.reviewMetric {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.reviewMetricLabel {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.reviewMetricValue {
+  font-size: var(--font-size-2xl);
+  line-height: 1;
+}
+
+.reviewActionPanel {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 220px;
+}
+
+.reviewActionPanel .primaryBtn {
+  flex: 0 0 auto;
+}
+
+.reviewHint {
+  max-width: 260px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  text-align: right;
+}
+
+.reviewStars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-text-muted);
+}
+
+.reviewStar {
+  font-size: 20px;
+}
+
+.reviewStarFilled {
+  color: #f5b301;
+  font-variation-settings: "FILL" 1;
+}
+
+.reviewList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.reviewItem {
+  padding: var(--space-4);
+  background: var(--color-bg);
+  border-radius: var(--radius-md);
+}
+
+.reviewHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.reviewDate {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.reviewAuthor {
+  display: block;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-1);
+}
+
+.reviewComment {
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+
+.reviewForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.reviewForm h2 {
+  font-size: var(--font-size-xl);
+  line-height: 1.2;
+  padding-right: var(--space-8);
+}
+
+.reviewFormEyebrow {
+  display: block;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: var(--space-1);
+}
+
+.ratingInput {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.ratingButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.ratingButton .material-symbols-outlined {
+  font-size: 26px;
+}
+
+.ratingButtonActive {
+  color: #f5b301;
+  background: #fff8e1;
+  border-color: #f5b301;
+  font-variation-settings: "FILL" 1;
+}
+
+.reviewFormLabel {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.reviewTextarea {
+  width: 100%;
+  padding: var(--space-3);
+  resize: vertical;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-card);
+  color: var(--color-text);
+}
+
+.reviewTextarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
 /* Action buttons bar */
 .actions {
   display: flex;

@@ -23,15 +23,27 @@ export const usuarioService = {
    * Rota de Front-end (Service) para atualizar os dados do utilizador.
    * Dispara um PUT para /api/usuarios/{id} no Back-end Java.
    */
-  async atualizarPerfil(id: number, dados: UpdateUsuarioDTO): Promise<Usuario> {
-    return api.put<Usuario>(`/usuarios/${id}`, dados);
+  async atualizarPerfil(
+    id: number,
+    dados: UpdateUsuarioDTO,
+    token?: string,
+  ): Promise<Usuario> {
+    return api.put<Usuario>(`/usuarios/${id}`, dados, {
+      headers: authHeaders(token),
+    });
   },
 
   /**
    * Rota de Front-end (Service) para apagar a conta definitivamente.
    * Dispara um DELETE para /api/usuarios/{id} no Back-end Java.
    */
-  async deletarConta(id: number): Promise<void> {
-    return api.delete<void>(`/usuarios/${id}`);
+  async deletarConta(id: number, token?: string): Promise<void> {
+    return api.delete<void>(`/usuarios/${id}`, {
+      headers: authHeaders(token),
+    });
   },
 };
+
+function authHeaders(token?: string): HeadersInit {
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}

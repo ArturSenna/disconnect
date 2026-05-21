@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import type { Evento, Participacao } from "@/types";
+import type { Avaliacao, Evento, Participacao } from "@/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { eventoService } from "@/services/eventoService";
 import { participacaoService } from "@/services/participacaoService";
+import { avaliacaoService } from "@/services/avaliacaoService";
+import { Modal } from "@/components/Modal";
 import styles from "./EventDetails.module.css";
 
 function getInitials(name: string) {
@@ -22,6 +24,12 @@ const FREQ_LABELS: Record<string, string> = {
   ANUAL: "Anual",
 };
 
+const RATING_OPTIONS = [1, 2, 3, 4, 5];
+
+function getAvaliadorId(avaliacao: Avaliacao) {
+  return avaliacao.avaliadorId ?? avaliacao.avaliador?.id;
+}
+
 export function EventDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
@@ -29,10 +37,15 @@ export function EventDetailsPage() {
 
   const [evento, setEvento] = useState<Evento | null>(null);
   const [participacoes, setParticipacoes] = useState<Participacao[]>([]);
+  const [avaliacoes, setAvaliacoes] = useState<Avaliacao[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [reviewNota, setReviewNota] = useState(5);
+  const [reviewComentario, setReviewComentario] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -41,14 +54,16 @@ export function EventDetailsPage() {
     Promise.all([
       eventoService.getById(eventoId),
       participacaoService.listByEvento(eventoId),
+      avaliacaoService.listByEvento(eventoId).catch(() => [] as Avaliacao[]),
     ])
-      .then(([ev, parts]) => {
+      .then(([ev, parts, reviews]) => {
         if (!ev) {
           setError(true);
           return;
         }
         setEvento(ev);
         setParticipacoes(parts);
+        setAvaliacoes(reviews);
       })
       .catch(() => setError(true))
       .finally(() => setLoading(false));
@@ -61,6 +76,30 @@ export function EventDetailsPage() {
   const pending = participacoes.filter((p) => p.status === "PENDENTE");
 
   const alreadyJoined = participacoes.some((p) => p.convidado.id === user?.id);
+  const currentUserReview = user
+    ? avaliacoes.find((avaliacao) => getAvaliadorId(avaliacao) === user.id)
+    : undefined;
+  const averageRating =
+    avaliacoes.length > 0
+      ? avaliacoes.reduce((total, avaliacao) => total + avaliacao.nota, 0) /
+        avaliacoes.length
+      : 0;
+  const reviewTarget = evento?.organizador ?? null;
+  const canReview = Boolean(
+    evento &&
+    user &&
+    reviewTarget &&
+    isPast &&
+    !isOrganizer &&
+    !currentUserReview,
+  );
+  const reviewStatusMessage = !isPast
+    ? "As avaliações serão liberadas depois da data do evento."
+    : currentUserReview
+      ? "Você já avaliou este evento."
+      : isOrganizer
+        ? "Organizadores não avaliam o próprio evento."
+        : null;
 
   function showToast(msg: string) {
     setToast(msg);
@@ -117,6 +156,35 @@ export function EventDetailsPage() {
     if (!evento) return;
     await eventoService.remove(evento.id);
     navigate("/events", { replace: true });
+  }
+
+  async function handleSubmitReview(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!evento || !user || !reviewTarget || !canReview) return;
+
+    setSubmittingReview(true);
+    try {
+      const created = await avaliacaoService.create(
+        {
+          eventoId: evento.id,
+          avaliadoId: reviewTarget.id,
+          nota: reviewNota,
+          comentario: reviewComentario,
+        },
+        user.id,
+      );
+      setAvaliacoes((prev) => [created, ...prev]);
+      setReviewComentario("");
+      setReviewNota(5);
+      setReviewModalOpen(false);
+      showToast("Avaliação registrada!");
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : "Erro ao registrar avaliação.",
+      );
+    } finally {
+      setSubmittingReview(false);
+    }
   }
 
   // --- Render states ---
@@ -333,6 +401,103 @@ export function EventDetailsPage() {
           </div>
         )}
 
+        {/* Reviews */}
+        <div className={styles.section}>
+          <h3 className={styles.sectionTitle}>
+            <span className="material-symbols-outlined">star</span>
+            Avaliações
+            <span className={styles.countBadge}>{avaliacoes.length}</span>
+          </h3>
+
+          <div className={styles.reviewSummary}>
+            <div className={styles.reviewMetric}>
+              <span className={styles.reviewMetricLabel}>Média do evento</span>
+              <strong className={styles.reviewMetricValue}>
+                {avaliacoes.length > 0 ? averageRating.toFixed(1) : "--"}
+              </strong>
+              <div className={styles.reviewStars} aria-hidden="true">
+                {RATING_OPTIONS.map((value) => (
+                  <span
+                    key={value}
+                    className={`material-symbols-outlined ${styles.reviewStar} ${
+                      value <= Math.round(averageRating)
+                        ? styles.reviewStarFilled
+                        : ""
+                    }`}
+                  >
+                    star
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className={styles.reviewActionPanel}>
+              {canReview ? (
+                <button
+                  type="button"
+                  className={styles.primaryBtn}
+                  onClick={() => setReviewModalOpen(true)}
+                >
+                  <span className="material-symbols-outlined">rate_review</span>
+                  Avaliar organizador
+                </button>
+              ) : (
+                reviewStatusMessage && (
+                  <p className={styles.reviewHint}>{reviewStatusMessage}</p>
+                )
+              )}
+            </div>
+          </div>
+
+          {avaliacoes.length === 0 ? (
+            <div className={styles.emptySmall}>
+              <span className="material-symbols-outlined">reviews</span>
+              <p>Nenhuma avaliação registrada ainda</p>
+            </div>
+          ) : (
+            <div className={styles.reviewList}>
+              {avaliacoes.map((avaliacao) => (
+                <article key={avaliacao.id} className={styles.reviewItem}>
+                  <div className={styles.reviewHeader}>
+                    <div
+                      className={styles.reviewStars}
+                      aria-label={`${avaliacao.nota} de 5`}
+                    >
+                      {RATING_OPTIONS.map((value) => (
+                        <span
+                          key={value}
+                          className={`material-symbols-outlined ${styles.reviewStar} ${
+                            value <= avaliacao.nota
+                              ? styles.reviewStarFilled
+                              : ""
+                          }`}
+                        >
+                          star
+                        </span>
+                      ))}
+                    </div>
+                    <span className={styles.reviewDate}>
+                      {new Date(avaliacao.dataAvaliacao).toLocaleDateString(
+                        "pt-BR",
+                      )}
+                    </span>
+                  </div>
+                  {getAvaliadorId(avaliacao) === user?.id && (
+                    <strong className={styles.reviewAuthor}>
+                      Sua avaliação
+                    </strong>
+                  )}
+                  {avaliacao.comentario && (
+                    <p className={styles.reviewComment}>
+                      {avaliacao.comentario}
+                    </p>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+
         {/* Action buttons */}
         <div className={styles.actions}>
           {isOrganizer ? (
@@ -365,6 +530,62 @@ export function EventDetailsPage() {
           ) : null}
         </div>
       </div>
+
+      <Modal
+        open={reviewModalOpen}
+        onClose={() => {
+          if (!submittingReview) setReviewModalOpen(false);
+        }}
+      >
+        <form className={styles.reviewForm} onSubmit={handleSubmitReview}>
+          <div>
+            <span className={styles.reviewFormEyebrow}>Avaliação</span>
+            <h2>Avaliar {reviewTarget?.nome}</h2>
+          </div>
+
+          <div
+            className={styles.ratingInput}
+            role="radiogroup"
+            aria-label="Nota"
+          >
+            {RATING_OPTIONS.map((value) => (
+              <button
+                key={value}
+                type="button"
+                className={`${styles.ratingButton} ${
+                  value <= reviewNota ? styles.ratingButtonActive : ""
+                }`}
+                onClick={() => setReviewNota(value)}
+                aria-pressed={value <= reviewNota}
+              >
+                <span className="material-symbols-outlined">star</span>
+              </button>
+            ))}
+          </div>
+
+          <label className={styles.reviewFormLabel} htmlFor="reviewComentario">
+            Comentário
+          </label>
+          <textarea
+            id="reviewComentario"
+            className={styles.reviewTextarea}
+            value={reviewComentario}
+            onChange={(e) => setReviewComentario(e.target.value)}
+            maxLength={250}
+            rows={5}
+            placeholder="Conte como foi a experiência"
+          />
+
+          <button
+            type="submit"
+            className={styles.primaryBtn}
+            disabled={submittingReview}
+          >
+            <span className="material-symbols-outlined">send</span>
+            {submittingReview ? "Enviando..." : "Enviar avaliação"}
+          </button>
+        </form>
+      </Modal>
 
       {/* Delete confirmation modal */}
       {confirmDelete && (

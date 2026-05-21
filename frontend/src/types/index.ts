@@ -11,10 +11,17 @@ export interface Usuario {
   nome: string;
   email?: string;
   login: string;
+  dataNascimento?: string;
   idade?: number;
   biografia?: string;
   urlFoto?: string;
+  localizacao?: string;
+  hobbies?: string[];
+  nivelExperiencia?: Record<string, string>;
+  avaliacaoMedia?: number;
+  totalAvaliacoes?: number;
   dataCriacao: string;
+  token?: string;
 }
 
 export interface Categoria {
@@ -54,8 +61,12 @@ export interface Participacao {
 
 export interface Avaliacao {
   id: number;
-  avaliador: Usuario;
-  evento: Evento;
+  avaliador?: Usuario;
+  avaliadorId?: number;
+  avaliado?: Usuario;
+  avaliadoId?: number;
+  evento?: Evento;
+  eventoId?: number;
   nota: number; // 1-5
   comentario?: string;
   dataAvaliacao: string;
@@ -68,18 +79,23 @@ export interface CreateUsuarioDTO {
   email: string;
   login: string;
   senha: string;
-  idade?: number;
+  dataNascimento?: string;
   biografia?: string;
   urlFoto?: string;
-  isAdmin?: boolean;
+  localizacao?: string;
+  hobbies?: string[];
+  nivelExperiencia?: Record<string, string>;
 }
 
 export interface UpdateUsuarioDTO {
   nome?: string;
   email?: string;
-  idade?: number;
+  dataNascimento?: string;
   biografia?: string;
   urlFoto?: string;
+  localizacao?: string;
+  hobbies?: string[];
+  nivelExperiencia?: Record<string, string>;
 }
 
 export interface LoginDTO {
@@ -125,6 +141,7 @@ export interface UpdateEventoDTO {
 
 export interface CreateAvaliacaoDTO {
   eventoId: number;
+  avaliadoId: number;
   nota: number;
   comentario?: string;
 }

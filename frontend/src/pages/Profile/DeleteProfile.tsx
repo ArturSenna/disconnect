@@ -11,21 +11,31 @@ export function DeleteProfilePage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  if (!user) {
+  const currentUser = user;
+
+  if (!currentUser) {
     return null;
   }
 
   async function handleDelete() {
+    const usuario = currentUser;
+    if (!usuario) return;
+
     setError("");
 
-    if (confirmation !== user.login) {
-      setError(`Digite ${user.login} para confirmar.`);
+    if (confirmation !== usuario.login) {
+      setError(`Digite ${usuario.login} para confirmar.`);
+      return;
+    }
+
+    if (!usuario.token) {
+      setError("Sessão expirada. Entre novamente para apagar a conta.");
       return;
     }
 
     setSubmitting(true);
     try {
-      await usuarioService.deletarConta(user.id);
+      await usuarioService.deletarConta(usuario.id, usuario.token);
       logout();
       navigate("/landing", { replace: true });
     } catch (err) {
@@ -64,7 +74,7 @@ export function DeleteProfilePage() {
             type="text"
             value={confirmation}
             onChange={(event) => setConfirmation(event.target.value)}
-            placeholder={user.login}
+            placeholder={currentUser.login}
           />
         </label>
 

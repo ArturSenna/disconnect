@@ -10,14 +10,19 @@ export function EditProfilePage() {
   const [form, setForm] = useState({
     nome: user?.nome ?? "",
     email: user?.email ?? "",
-    idade: user?.idade ? String(user.idade) : "",
+    dataNascimento: user?.dataNascimento ?? "",
     biografia: user?.biografia ?? "",
     urlFoto: user?.urlFoto ?? "",
+    localizacao: user?.localizacao ?? "",
+    hobbies: (user?.hobbies ?? []).join(", "),
+    nivelExperiencia: formatNivelExperiencia(user?.nivelExperiencia),
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  if (!user) {
+  const currentUser = user;
+
+  if (!currentUser) {
     return null;
   }
 
@@ -32,25 +37,41 @@ export function EditProfilePage() {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    const usuario = currentUser;
+    if (!usuario) return;
+
     setError("");
 
-    const idade = form.idade.trim()
-      ? Number.parseInt(form.idade, 10)
-      : undefined;
-    if (form.idade.trim() && (!Number.isFinite(idade) || idade < 12)) {
-      setError("Informe uma idade válida a partir de 12 anos.");
+    const dataNascimento = form.dataNascimento.trim() || undefined;
+    if (dataNascimento) {
+      const idade = calcularIdade(dataNascimento);
+      if (idade === undefined || idade < 12) {
+        setError("Informe uma data de nascimento válida a partir de 12 anos.");
+        return;
+      }
+    }
+
+    if (!usuario.token) {
+      setError("Sessão expirada. Entre novamente para editar o perfil.");
       return;
     }
 
     setSubmitting(true);
     try {
-      const updatedUser = await usuarioService.atualizarPerfil(user.id, {
-        nome: form.nome.trim(),
-        email: form.email.trim(),
-        idade,
-        biografia: form.biografia.trim(),
-        urlFoto: form.urlFoto.trim() || undefined,
-      });
+      const updatedUser = await usuarioService.atualizarPerfil(
+        usuario.id,
+        {
+          nome: form.nome.trim(),
+          email: form.email.trim(),
+          dataNascimento,
+          biografia: form.biografia.trim(),
+          urlFoto: form.urlFoto.trim(),
+          localizacao: form.localizacao.trim(),
+          hobbies: parseHobbies(form.hobbies),
+          nivelExperiencia: parseNivelExperiencia(form.nivelExperiencia),
+        },
+        usuario.token,
+      );
       updateUser(updatedUser);
       navigate("/profile");
     } catch (err) {
@@ -98,12 +119,11 @@ export function EditProfilePage() {
         </label>
 
         <label>
-          Idade
+          Data de nascimento
           <input
-            type="number"
-            name="idade"
-            min="12"
-            value={form.idade}
+            type="date"
+            name="dataNascimento"
+            value={form.dataNascimento}
             onChange={handleChange}
           />
         </label>
@@ -120,6 +140,17 @@ export function EditProfilePage() {
         </label>
 
         <label>
+          Localização
+          <input
+            type="text"
+            name="localizacao"
+            value={form.localizacao}
+            onChange={handleChange}
+            maxLength={100}
+          />
+        </label>
+
+        <label>
           Biografia
           <textarea
             name="biografia"
@@ -127,6 +158,28 @@ export function EditProfilePage() {
             value={form.biografia}
             onChange={handleChange}
             maxLength={300}
+          />
+        </label>
+
+        <label>
+          Hobbies e interesses
+          <input
+            type="text"
+            name="hobbies"
+            value={form.hobbies}
+            onChange={handleChange}
+            placeholder="Tênis, Corrida, Xadrez"
+          />
+        </label>
+
+        <label>
+          Níveis de experiência
+          <textarea
+            name="nivelExperiencia"
+            rows={4}
+            value={form.nivelExperiencia}
+            onChange={handleChange}
+            placeholder="Tênis: Avançado&#10;Corrida: Intermediário"
           />
         </label>
 
@@ -141,4 +194,56 @@ export function EditProfilePage() {
       </form>
     </main>
   );
+}
+
+function parseHobbies(value: string): string[] {
+  return value
+    .split(",")
+    .map((hobby) => hobby.trim())
+    .filter(Boolean);
+}
+
+function parseNivelExperiencia(value: string): Record<string, string> {
+  return value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .reduce<Record<string, string>>((levels, line) => {
+      const [hobby, ...nivelParts] = line.split(":");
+      const nivel = nivelParts.join(":").trim();
+
+      if (hobby?.trim() && nivel) {
+        levels[hobby.trim()] = nivel;
+      }
+
+      return levels;
+    }, {});
+}
+
+function formatNivelExperiencia(
+  nivelExperiencia?: Record<string, string>,
+): string {
+  return Object.entries(nivelExperiencia ?? {})
+    .map(([hobby, nivel]) => `${hobby}: ${nivel}`)
+    .join("\n");
+}
+
+function calcularIdade(dataNascimento: string): number | undefined {
+  const nascimento = new Date(`${dataNascimento}T00:00:00`);
+  if (Number.isNaN(nascimento.getTime()) || nascimento > new Date()) {
+    return undefined;
+  }
+
+  const hoje = new Date();
+  let idade = hoje.getFullYear() - nascimento.getFullYear();
+  const aniversarioAindaNaoChegou =
+    hoje.getMonth() < nascimento.getMonth() ||
+    (hoje.getMonth() === nascimento.getMonth() &&
+      hoje.getDate() < nascimento.getDate());
+
+  if (aniversarioAindaNaoChegou) {
+    idade -= 1;
+  }
+
+  return idade;
 }

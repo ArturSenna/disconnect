@@ -57,6 +57,9 @@ export function ProfilePage() {
   const formattedDate = profile.dataCriacao
     ? new Date(profile.dataCriacao).toLocaleDateString("pt-BR")
     : null;
+  const hobbies = profile.hobbies ?? [];
+  const niveis = Object.entries(profile.nivelExperiencia ?? {});
+  const totalAvaliacoes = profile.totalAvaliacoes ?? 0;
 
   return (
     <main className={styles.page}>
@@ -105,7 +108,57 @@ export function ProfilePage() {
               </div>
             </div>
           )}
+
+          {profile.localizacao && (
+            <div className={styles.metaItem}>
+              <span className="material-symbols-outlined">location_on</span>
+              <div>
+                <strong>{profile.localizacao}</strong>
+                <small>Localização</small>
+              </div>
+            </div>
+          )}
+
+          {totalAvaliacoes > 0 && profile.avaliacaoMedia !== undefined && (
+            <div className={styles.metaItem}>
+              <span className="material-symbols-outlined">star</span>
+              <div>
+                <strong>{profile.avaliacaoMedia.toFixed(1)} / 5</strong>
+                <small>
+                  {totalAvaliacoes}{" "}
+                  {totalAvaliacoes === 1 ? "avaliação" : "avaliações"}
+                </small>
+              </div>
+            </div>
+          )}
         </div>
+
+        {hobbies.length > 0 && (
+          <div className={styles.profileSection}>
+            <h2>Interesses</h2>
+            <div className={styles.chipList}>
+              {hobbies.map((hobby) => (
+                <span key={hobby} className={styles.chip}>
+                  {hobby}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {niveis.length > 0 && (
+          <div className={styles.profileSection}>
+            <h2>Níveis de experiência</h2>
+            <div className={styles.experienceList}>
+              {niveis.map(([hobby, nivel]) => (
+                <div key={hobby} className={styles.experienceItem}>
+                  <strong>{hobby}</strong>
+                  <span>{nivel}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {isOwnProfile && (
