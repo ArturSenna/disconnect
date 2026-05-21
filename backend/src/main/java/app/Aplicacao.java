@@ -1,4 +1,4 @@
-package com.disconnect;
+package app;
 
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -23,7 +23,7 @@ import static spark.Spark.get;
 import static spark.Spark.options;
 import static spark.Spark.port;
 
-public class Main {
+public class Aplicacao {
 
     public static void main(String[] args) {
         int appPort = AppConfig.getInt("app.port", 8080);
