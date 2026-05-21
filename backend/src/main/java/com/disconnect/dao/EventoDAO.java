@@ -221,7 +221,8 @@ public class EventoDAO {
         }
     }
 
-    private void inserirModalidades(Connection conn, Integer eventoId, List<Integer> modalidadeIds) throws SQLException {
+    private void inserirModalidades(Connection conn, Integer eventoId, List<Integer> modalidadeIds)
+            throws SQLException {
         String sql = "INSERT INTO Modalidade_evento (Id_evento, Id_modalidade) VALUES (?, ?)";
 
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -279,9 +280,9 @@ public class EventoDAO {
         organizador.setNome(rs.getString("Usuario_nome"));
         organizador.setLogin(rs.getString("Login"));
 
-        int idade = rs.getInt("Idade");
-        if (!rs.wasNull()) {
-            organizador.setIdade(idade);
+        java.sql.Date dataNascimento = rs.getDate("Data_nascimento");
+        if (dataNascimento != null) {
+            organizador.setDataNascimento(dataNascimento.toLocalDate());
         }
 
         organizador.setBiografia(rs.getString("Bio"));
@@ -319,7 +320,8 @@ public class EventoDAO {
         }
 
         String placeholders = String.join(", ", Collections.nCopies(modalidadeIds.size(), "?"));
-        String sql = "SELECT Id_categoria, Nome, Categoria FROM Modalidade WHERE Id_categoria IN (" + placeholders + ") ORDER BY Id_categoria";
+        String sql = "SELECT Id_categoria, Nome, Categoria FROM Modalidade WHERE Id_categoria IN (" + placeholders
+                + ") ORDER BY Id_categoria";
 
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             for (int i = 0; i < modalidadeIds.size(); i++) {
@@ -381,6 +383,6 @@ public class EventoDAO {
     }
 
     private String queryBase() {
-        return "SELECT e.Id_evento, e.Nome, e.Descricao, e.Data_evento, e.Localizacao, e.Frequencia, e.Url_foto, e.Dias_semana, e.Dias_mes, e.Quant_minima_pessoas, e.Quant_maxima_pessoas, e.Nivel_habilidade, e.Status, e.Data_criacao, u.Id_usuario, u.Nome AS Usuario_nome, u.Login, u.Idade, u.Bio, u.Url_foto AS Usuario_url_foto, u.Data_criacao AS Usuario_data_criacao FROM Evento e JOIN Usuario u ON u.Id_usuario = e.Id_organizador";
+        return "SELECT e.Id_evento, e.Nome, e.Descricao, e.Data_evento, e.Localizacao, e.Frequencia, e.Url_foto, e.Dias_semana, e.Dias_mes, e.Quant_minima_pessoas, e.Quant_maxima_pessoas, e.Nivel_habilidade, e.Status, e.Data_criacao, u.Id_usuario, u.Nome AS Usuario_nome, u.Login, u.Data_nascimento, u.Bio, u.Url_foto AS Usuario_url_foto, u.Data_criacao AS Usuario_data_criacao FROM Evento e JOIN Usuario u ON u.Id_usuario = e.Id_organizador";
     }
 }

@@ -6,6 +6,7 @@ public class Avaliacao {
 
     private Integer id;
     private Usuario avaliador;
+    private Usuario avaliado;
     private Evento evento;
     private Integer nota;
     private String comentario;
@@ -14,11 +15,12 @@ public class Avaliacao {
     public Avaliacao() {
     }
 
-    public Avaliacao(Usuario avaliador, Evento evento, Integer nota, String comentario) {
+    public Avaliacao(Usuario avaliador, Usuario avaliado, Evento evento, Integer nota, String comentario) {
         if (nota < 1 || nota > 5) {
             throw new IllegalArgumentException("A nota deve estar entre 1 e 5.");
         }
         this.avaliador = avaliador;
+        this.avaliado = avaliado;
         this.evento = evento;
         this.nota = nota;
         this.comentario = comentario;
@@ -39,6 +41,14 @@ public class Avaliacao {
 
     public void setAvaliador(Usuario avaliador) {
         this.avaliador = avaliador;
+    }
+
+    public Usuario getAvaliado() {
+        return avaliado;
+    }
+
+    public void setAvaliado(Usuario avaliado) {
+        this.avaliado = avaliado;
     }
 
     public Evento getEvento() {

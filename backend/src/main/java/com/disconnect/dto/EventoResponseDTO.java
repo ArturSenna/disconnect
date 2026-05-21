@@ -24,7 +24,7 @@ public class EventoResponseDTO {
     private String modalidadeHobby;
     private String nivelDeHabilidade;
     private String status;
-    private UsuarioResponseDTO organizador;
+    private UsuarioPublicResponseDTO organizador;
     private List<CategoriaResponseDTO> categorias;
     private LocalDateTime dataCriacao;
 
@@ -39,7 +39,8 @@ public class EventoResponseDTO {
         this.local = evento.getLocalizacao();
         this.frequencia = evento.getFrequencia() != null ? evento.getFrequencia().name() : null;
         this.fotoUrl = evento.getUrlFoto();
-        this.diasDaSemana = evento.getDiasDaSemana() != null ? new ArrayList<>(evento.getDiasDaSemana()) : new ArrayList<>();
+        this.diasDaSemana = evento.getDiasDaSemana() != null ? new ArrayList<>(evento.getDiasDaSemana())
+                : new ArrayList<>();
         this.diasDoMes = evento.getDiasDoMes() != null ? new ArrayList<>(evento.getDiasDoMes()) : new ArrayList<>();
         this.quantMinimaPessoas = evento.getQuantMinimaPessoas();
         this.quantMaximaPessoas = evento.getQuantMaximaPessoas();
@@ -49,7 +50,8 @@ public class EventoResponseDTO {
                 : null;
         this.nivelDeHabilidade = evento.getNivelDeHabilidade();
         this.status = evento.getStatus();
-        this.organizador = evento.getOrganizador() != null ? new UsuarioResponseDTO(evento.getOrganizador()) : null;
+        this.organizador = evento.getOrganizador() != null ? new UsuarioPublicResponseDTO(evento.getOrganizador())
+                : null;
         this.categorias = new ArrayList<>();
         if (evento.getModalidades() != null) {
             for (Modalidade modalidade : evento.getModalidades()) {
@@ -119,7 +121,7 @@ public class EventoResponseDTO {
         return status;
     }
 
-    public UsuarioResponseDTO getOrganizador() {
+    public UsuarioPublicResponseDTO getOrganizador() {
         return organizador;
     }
 

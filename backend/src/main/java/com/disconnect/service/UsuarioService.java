@@ -1,5 +1,6 @@
 package com.disconnect.service;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
 
@@ -10,9 +11,11 @@ import com.disconnect.util.PasswordUtil;
 //  Camada de Lógica de Negócio para o domínio de usuarios. Responsável por aplicar validações, regras de segurança e fazer as chamadas ao DAO.
 public class UsuarioService {
 
-    // Fluxo -> Front -> Controller -> Service -> DAO. 
-    // As camadas só olham "pra frente". Então o service chama o DAO e o DAO vai retornar algo pro service. 
-    // Ah e o Service não sabe o que é JDBC ou PostgreSQL, ele apenas confia que o DAO vai fazer o que tem que fazer. 
+    // Fluxo -> Front -> Controller -> Service -> DAO.
+    // As camadas só olham "pra frente". Então o service chama o DAO e o DAO vai
+    // retornar algo pro service.
+    // Ah e o Service não sabe o que é JDBC ou PostgreSQL, ele apenas confia que o
+    // DAO vai fazer o que tem que fazer.
     // Quando chega aqui, não tem SQL mais, é só objeto Java.
     private UsuarioDAO usuarioDAO;
 
@@ -20,9 +23,10 @@ public class UsuarioService {
         this.usuarioDAO = new UsuarioDAO();
     }
 
-    // 'C' do CRUD, só que voltado as regras do que pode ou não fazer ao registrar 
+    // 'C' do CRUD, só que voltado as regras do que pode ou não fazer ao registrar
     public Usuario registarUsuario(Usuario usuario) {
-        // 1. Validações de Domínio (Fail Fast) ou seja, se algo não passar, já da erro rapido
+        // 1. Validações de Domínio (Fail Fast) ou seja, se algo não passar, já da erro
+        // rapido
 
         String nomeNormalizado = usuario.getNome() != null ? usuario.getNome().trim() : null;
         String emailNormalizado = usuario.getEmail() != null ? usuario.getEmail().trim() : null;
@@ -41,20 +45,25 @@ public class UsuarioService {
         }
 
         if (usuario.getSenha() == null || usuario.getSenha().length() < 6) {
-            throw new IllegalArgumentException("Por razões de segurança, a palavra-passe deve ter no mínimo 6 caracteres.");
+            throw new IllegalArgumentException(
+                    "Por razões de segurança, a palavra-passe deve ter no mínimo 6 caracteres.");
         }
 
-        if (usuario.getIdade() != null && usuario.getIdade() < 12) {
-            throw new IllegalArgumentException("O utilizador deve ter pelo menos 12 anos para se registar na plataforma.");
+        validarDataNascimento(usuario.getDataNascimento());
+
+        if (usuario.getDataNascimento() != null && usuario.getIdade() < 12) {
+            throw new IllegalArgumentException(
+                    "O utilizador deve ter pelo menos 12 anos para se registar na plataforma.");
         }
 
         usuario.setNome(nomeNormalizado);
         usuario.setEmail(emailNormalizado);
         usuario.setLogin(loginNormalizado);
+        usuario.setIsAdmin(false);
 
         // 2. Enviar para a camada de persistência
         // Se todas as regras de negócio passarem, chamamos o DAO.
-        // mas antes criptografa ne 
+        // mas antes criptografa ne
         String senhaHash = PasswordUtil.gerarHash(usuario.getSenha());
         usuario.setSenha(senhaHash);
 
@@ -88,16 +97,19 @@ public class UsuarioService {
         // Confia no DAO para executar o ILIKE no banco de dados. - Confia pow =D
         List<Usuario> resultados = usuarioDAO.buscarPorNome(parteDoNome.trim());
 
-        // Diferente da busca por ID (que dá erro se não achar), na busca por nome, aqui pode retornar uma lista vazia se ninguém se chamar "Xyz", dai o Front vai receber a lista vazia e desenhar a tela "Nenhum usuário encontrado", ou algo assim.
+        // Diferente da busca por ID (que dá erro se não achar), na busca por nome, aqui
+        // pode retornar uma lista vazia se ninguém se chamar "Xyz", dai o Front vai
+        // receber a lista vazia e desenhar a tela "Nenhum usuário encontrado", ou algo
+        // assim.
         return resultados;
     }
 
     // U do CRUD...
     public Usuario atualizarUsuario(Integer id, Usuario dadosAtualizados) {
-        //  Garantir que o usuario realmente existe antes de tentar atualizar
+        // Garantir que o usuario realmente existe antes de tentar atualizar
         Usuario usuarioExistente = this.buscarPorId(id);
 
-        // Aplicar apenas os campos permitidos 
+        // Aplicar apenas os campos permitidos
         if (dadosAtualizados.getNome() != null && !dadosAtualizados.getNome().trim().isEmpty()) {
             usuarioExistente.setNome(dadosAtualizados.getNome().trim());
         }
@@ -109,11 +121,12 @@ public class UsuarioService {
             usuarioExistente.setEmail(dadosAtualizados.getEmail().trim());
         }
 
-        if (dadosAtualizados.getIdade() != null) {
+        if (dadosAtualizados.getDataNascimento() != null) {
+            validarDataNascimento(dadosAtualizados.getDataNascimento());
             if (dadosAtualizados.getIdade() < 12) {
                 throw new IllegalArgumentException("O utilizador deve ter pelo menos 12 anos para usar a plataforma.");
             }
-            usuarioExistente.setIdade(dadosAtualizados.getIdade());
+            usuarioExistente.setDataNascimento(dadosAtualizados.getDataNascimento());
         }
 
         if (dadosAtualizados.getBiografia() != null) {
@@ -122,6 +135,18 @@ public class UsuarioService {
 
         if (dadosAtualizados.getUrlFoto() != null) {
             usuarioExistente.setUrlFoto(dadosAtualizados.getUrlFoto());
+        }
+
+        if (dadosAtualizados.getLocalizacao() != null) {
+            usuarioExistente.setLocalizacao(dadosAtualizados.getLocalizacao().trim());
+        }
+
+        if (dadosAtualizados.getHobbies() != null) {
+            usuarioExistente.setHobbies(dadosAtualizados.getHobbies());
+        }
+
+        if (dadosAtualizados.getNivelExperiencia() != null) {
+            usuarioExistente.setNivelExperiencia(dadosAtualizados.getNivelExperiencia());
         }
 
         // Gravar no banco de dados
@@ -136,13 +161,15 @@ public class UsuarioService {
 
     // D do CRUD...
     public void eliminarUsuario(Integer id) {
-        // A própria função buscarPorId já valida se o ID existe e lança exceção se não existir
+        // A própria função buscarPorId já valida se o ID existe e lança exceção se não
+        // existir
         this.buscarPorId(id);
 
         boolean sucesso = usuarioDAO.deletar(id);
 
         if (!sucesso) {
-            throw new RuntimeException("Falha ao eliminar a conta do utilizador. Pode estar bloqueada por restrições da base de dados.");
+            throw new RuntimeException(
+                    "Falha ao eliminar a conta do utilizador. Pode estar bloqueada por restrições da base de dados.");
         }
     }
 
@@ -164,5 +191,11 @@ public class UsuarioService {
         }
 
         return usuarioBanco; // Se o login deu bom
+    }
+
+    private void validarDataNascimento(LocalDate dataNascimento) {
+        if (dataNascimento != null && dataNascimento.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("A data de nascimento não pode estar no futuro.");
+        }
     }
 }

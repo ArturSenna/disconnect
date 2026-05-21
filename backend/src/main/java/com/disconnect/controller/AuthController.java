@@ -5,6 +5,7 @@ import com.disconnect.domain.Usuario;
 import com.disconnect.dto.LoginDTO;
 import com.disconnect.dto.UsuarioResponseDTO;
 import com.disconnect.service.UsuarioService;
+import com.disconnect.util.AuthTokenUtil;
 import com.google.gson.Gson;
 
 import static spark.Spark.post;
@@ -37,11 +38,11 @@ public class AuthController {
 
                 Usuario usuarioLogado = usuarioService.autenticar(
                         loginDTO.getLogin(),
-                        loginDTO.getSenha()
-                );
+                        loginDTO.getSenha());
+                String token = AuthTokenUtil.gerarToken(usuarioLogado.getId());
 
                 res.status(200);
-                return gson.toJson(new UsuarioResponseDTO(usuarioLogado));
+                return gson.toJson(new UsuarioResponseDTO(usuarioLogado, token));
 
             } catch (IllegalArgumentException e) {
                 res.status(401);
@@ -65,6 +66,7 @@ public class AuthController {
 
     private static class MensagemErro {
 
+        @SuppressWarnings("unused")
         private final String erro;
 
         private MensagemErro(String erro) {

@@ -1,6 +1,12 @@
 package com.disconnect.domain;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Period;
+import java.util.List;
+import java.util.Map;
+
+import com.google.gson.annotations.SerializedName;
 
 public class Usuario {
 
@@ -9,25 +15,36 @@ public class Usuario {
     private String email;
     private String login;
     private String senha;
-    private Integer idade;
+    @SerializedName(value = "dataNascimento", alternate = { "data_nascimento" })
+    private LocalDate dataNascimento;
     private String biografia;
     private String urlFoto;
-    private Boolean IsAdmin;
+    private String localizacao;
+    private List<String> hobbies;
+    private Map<String, String> nivelExperiencia;
+    private Double avaliacaoMedia;
+    private Integer totalAvaliacoes;
+    private Boolean isAdmin;
     private LocalDateTime dataCriacao;
 
     public Usuario() {
     }
 
-    public Usuario(Integer id, String nome, String email, String login, String senha, Integer idade, String biografia, String urlFoto, Boolean isAdmin) {
+    public Usuario(Integer id, String nome, String email, String login, String senha, LocalDate dataNascimento,
+            String biografia, String urlFoto, String localizacao, List<String> hobbies,
+            Map<String, String> nivelExperiencia, Boolean isAdmin) {
         this.id = id;
         this.nome = nome;
         this.email = email;
         this.login = login;
         this.senha = senha;
-        this.idade = idade;
+        this.dataNascimento = dataNascimento;
         this.biografia = biografia;
         this.urlFoto = urlFoto;
-        this.IsAdmin = isAdmin;
+        this.localizacao = localizacao;
+        this.hobbies = hobbies;
+        this.nivelExperiencia = nivelExperiencia;
+        this.isAdmin = isAdmin;
         this.dataCriacao = LocalDateTime.now();
     }
 
@@ -72,11 +89,19 @@ public class Usuario {
     }
 
     public Integer getIdade() {
-        return idade;
+        if (dataNascimento == null) {
+            return null;
+        }
+
+        return Period.between(dataNascimento, LocalDate.now()).getYears();
     }
 
-    public void setIdade(Integer idade) {
-        this.idade = idade;
+    public LocalDate getDataNascimento() {
+        return dataNascimento;
+    }
+
+    public void setDataNascimento(LocalDate dataNascimento) {
+        this.dataNascimento = dataNascimento;
     }
 
     public String getBiografia() {
@@ -95,12 +120,52 @@ public class Usuario {
         this.urlFoto = urlFoto;
     }
 
+    public String getLocalizacao() {
+        return localizacao;
+    }
+
+    public void setLocalizacao(String localizacao) {
+        this.localizacao = localizacao;
+    }
+
+    public List<String> getHobbies() {
+        return hobbies;
+    }
+
+    public void setHobbies(List<String> hobbies) {
+        this.hobbies = hobbies;
+    }
+
+    public Map<String, String> getNivelExperiencia() {
+        return nivelExperiencia;
+    }
+
+    public void setNivelExperiencia(Map<String, String> nivelExperiencia) {
+        this.nivelExperiencia = nivelExperiencia;
+    }
+
+    public Double getAvaliacaoMedia() {
+        return avaliacaoMedia;
+    }
+
+    public void setAvaliacaoMedia(Double avaliacaoMedia) {
+        this.avaliacaoMedia = avaliacaoMedia;
+    }
+
+    public Integer getTotalAvaliacoes() {
+        return totalAvaliacoes;
+    }
+
+    public void setTotalAvaliacoes(Integer totalAvaliacoes) {
+        this.totalAvaliacoes = totalAvaliacoes;
+    }
+
     public Boolean getIsAdmin() {
-        return IsAdmin;
+        return isAdmin;
     }
 
     public void setIsAdmin(Boolean isAdmin) {
-        IsAdmin = isAdmin;
+        this.isAdmin = isAdmin;
     }
 
     public LocalDateTime getDataCriacao() {
