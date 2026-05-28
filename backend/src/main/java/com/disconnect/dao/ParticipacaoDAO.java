@@ -1,6 +1,5 @@
 package com.disconnect.dao;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -9,15 +8,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
-import java.util.stream.Collectors;
 
 import com.disconnect.domain.Evento;
 import com.disconnect.domain.Participacao;
 import com.disconnect.domain.Usuario;
-import com.disconnect.domain.enums.FrequenciaEvento;
 import com.disconnect.domain.enums.StatusParticipacao;
 import com.disconnect.util.ConnectionFactory;
 
@@ -118,5 +112,88 @@ public class ParticipacaoDAO {
         participacao.setsolicitante(solicitante);
         participacao.setEvento(evento);
         return participacao;
+    }
+
+    public boolean deletar(Integer id_evento, Integer id_usuario) {
+        String sql = "DELETE FROM Participacao WHERE Id_evento = ? AND Id_solicitante = ?";
+
+        try (Connection conn = ConnectionFactory.getConnection();
+                PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, id_evento);
+            stmt.setInt(2, id_usuario);
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw new RuntimeException("Erro ao deletar Participacao com ID " + id_evento + " e Usuario " + id_usuario
+                    + ": " + e.getMessage(), e);
+        }
+    }
+
+    public Participacao atualizar(Participacao participacao) {
+        String sql = "UPDATE Participacao SET Mensagem_solicitacao = ? WHERE Id_evento = ? AND Id_solicitante = ?";
+
+        try (Connection conn = ConnectionFactory.getConnection();
+                PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, participacao.getMensagemSolicitacao());
+            stmt.setInt(2, participacao.getEvento().getId());
+            stmt.setInt(3, participacao.getsolicitante().getId());
+
+            int rowsAffected = stmt.executeUpdate();
+            if (rowsAffected == 0) {
+                throw new RuntimeException("Nenhuma Participacao encontrada para atualizar com ID "
+                        + participacao.getEvento().getId() + " e Usuario " + participacao.getsolicitante().getId());
+            }
+            return participacao;
+        } catch (SQLException e) {
+            throw new RuntimeException("Erro ao atualizar Participacao com ID " + participacao.getEvento().getId()
+                    + " e Usuario " + participacao.getsolicitante().getId() + ": " + e.getMessage(), e);
+        }
+    }
+
+    public Participacao responderSolicitacao(Participacao participacao) {
+        String sql = "UPDATE Participacao SET Status = ?, Mensagem_resposta = ?, Data_resposta = ? WHERE Id_evento = ? AND Id_solicitante = ?";
+
+        try (Connection conn = ConnectionFactory.getConnection();
+                PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, participacao.getStatus().name());
+            stmt.setString(2, participacao.getMensagemResposta());
+            stmt.setTimestamp(3, Timestamp.valueOf(participacao.getDataResposta()));
+            stmt.setInt(4, participacao.getEvento().getId());
+            stmt.setInt(5, participacao.getsolicitante().getId());
+
+            int rowsAffected = stmt.executeUpdate();
+            if (rowsAffected == 0) {
+                throw new RuntimeException("Nenhuma Participacao encontrada para responder com ID "
+                        + participacao.getEvento().getId() + " e Usuario " + participacao.getsolicitante().getId());
+            }
+            return participacao;
+        } catch (SQLException e) {
+            throw new RuntimeException("Erro ao responder Participacao com ID " + participacao.getEvento().getId()
+                    + " e Usuario " + participacao.getsolicitante().getId() + ": " + e.getMessage(), e);
+        }
+    }
+
+    public Participacao buscarPorUsuarioEEvento(Integer id_usuario, Integer id_evento) {
+        String sql = "SELECT * FROM Participacao WHERE Id_solicitante = ? AND Id_evento = ?";
+
+        try (Connection conn = ConnectionFactory.getConnection();
+                PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, id_usuario);
+            stmt.setInt(2, id_evento);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return mapParticipacao(rs);
+                } else {
+                    return null;
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Erro ao buscar Participacao por Usuario " + id_usuario + " e Evento "
+                    + id_evento + ": " + e.getMessage(), e);
+        }
     }
 }
