@@ -2,15 +2,15 @@ package com.disconnect.dto;
 
 import java.time.LocalDateTime;
 
-import com.disconnect.domain.Evento;
 import com.disconnect.domain.Participacao;
-import com.disconnect.domain.Usuario;
 import com.disconnect.domain.enums.StatusParticipacao;
 
 public class ParticipacaoResponseDTO {
 
-    private Usuario solicitante;
-    private Evento evento;
+    private Integer idEvento;
+    private Integer idSolicitante;
+    private UsuarioPublicResponseDTO solicitante;
+    private EventoResponseDTO evento;
     private StatusParticipacao status;
     private LocalDateTime dataSolicitacao;
     private String mensagemSolicitacao;
@@ -18,8 +18,16 @@ public class ParticipacaoResponseDTO {
     private LocalDateTime dataResposta;
 
     public ParticipacaoResponseDTO(Participacao participacao) {
-        this.solicitante = participacao.getsolicitante();
-        this.evento = participacao.getEvento();
+        if (participacao.getEvento() != null) {
+            this.idEvento = participacao.getEvento().getId();
+            this.evento = new EventoResponseDTO(participacao.getEvento());
+        }
+
+        if (participacao.getSolicitante() != null) {
+            this.idSolicitante = participacao.getSolicitante().getId();
+            this.solicitante = new UsuarioPublicResponseDTO(participacao.getSolicitante());
+        }
+
         this.status = participacao.getStatus();
         this.dataSolicitacao = participacao.getDataSolicitacao();
         this.mensagemSolicitacao = participacao.getMensagemSolicitacao();
@@ -27,19 +35,27 @@ public class ParticipacaoResponseDTO {
         this.dataResposta = participacao.getDataResposta();
     }
 
-    public Usuario getsolicitante() {
+    public Integer getIdEvento() {
+        return idEvento;
+    }
+
+    public Integer getIdSolicitante() {
+        return idSolicitante;
+    }
+
+    public UsuarioPublicResponseDTO getSolicitante() {
         return solicitante;
     }
 
-    public void setsolicitante(Usuario solicitante) {
+    public void setSolicitante(UsuarioPublicResponseDTO solicitante) {
         this.solicitante = solicitante;
     }
 
-    public Evento getEvento() {
+    public EventoResponseDTO getEvento() {
         return evento;
     }
 
-    public void setEvento(Evento evento) {
+    public void setEvento(EventoResponseDTO evento) {
         this.evento = evento;
     }
 

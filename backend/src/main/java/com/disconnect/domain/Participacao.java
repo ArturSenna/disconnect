@@ -28,18 +28,20 @@ public class Participacao {
     public void aprovar(String mensagemResposta) {
         this.status = StatusParticipacao.APROVADO;
         this.mensagemResposta = mensagemResposta;
+        this.dataResposta = LocalDateTime.now();
     }
 
     public void recusar(String mensagemResposta) {
         this.status = StatusParticipacao.RECUSADO;
         this.mensagemResposta = mensagemResposta;
+        this.dataResposta = LocalDateTime.now();
     }
 
-    public Usuario getsolicitante() {
+    public Usuario getSolicitante() {
         return solicitante;
     }
 
-    public void setsolicitante(Usuario solicitante) {
+    public void setSolicitante(Usuario solicitante) {
         this.solicitante = solicitante;
     }
 
