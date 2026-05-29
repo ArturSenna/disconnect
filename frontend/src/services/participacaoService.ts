@@ -1,35 +1,83 @@
-import type { Participacao, CreateParticipacaoDTO } from "@/types";
-
-const BACKEND_UNAVAILABLE_MESSAGE =
-  "Participacoes ainda nao estao disponiveis no backend.";
+import type {
+  CreateParticipacaoDTO,
+  Participacao,
+  ResponderParticipacaoDTO,
+  UpdateParticipacaoDTO,
+} from "@/types";
+import { api } from "@/services/api";
 
 export const participacaoService = {
   async listByEvento(eventoId: number): Promise<Participacao[]> {
-    void eventoId;
-    return [];
+    return api.get<Participacao[]>(`/participacoes?eventoId=${eventoId}`);
   },
 
   async listByUsuario(usuarioId: number): Promise<Participacao[]> {
-    void usuarioId;
-    return [];
+    return api.get<Participacao[]>(`/participacoes?usuarioId=${usuarioId}`);
   },
 
   async create(
     dto: CreateParticipacaoDTO,
     usuarioId: number,
   ): Promise<Participacao> {
-    void dto;
-    void usuarioId;
-    throw new Error(BACKEND_UNAVAILABLE_MESSAGE);
+    return api.post<Participacao>("/participacoes", {
+      id_evento: dto.eventoId,
+      id_solicitante: usuarioId,
+      mensagem_solicitacao: normalizeMessage(dto.mensagemSolicitacao),
+    });
   },
 
-  async approve(id: number): Promise<Participacao> {
-    void id;
-    throw new Error(BACKEND_UNAVAILABLE_MESSAGE);
+  async update(
+    eventoId: number,
+    usuarioId: number,
+    dto: UpdateParticipacaoDTO,
+  ): Promise<Participacao> {
+    return api.put<Participacao>(`/participacoes/${eventoId}/${usuarioId}`, {
+      mensagem_solicitacao: normalizeMessage(dto.mensagemSolicitacao),
+    });
   },
 
-  async reject(id: number): Promise<Participacao> {
-    void id;
-    throw new Error(BACKEND_UNAVAILABLE_MESSAGE);
+  async respond(
+    eventoId: number,
+    usuarioId: number,
+    dto: ResponderParticipacaoDTO,
+  ): Promise<Participacao> {
+    return api.put<Participacao>(
+      `/participacoes/${eventoId}/${usuarioId}/resposta`,
+      {
+        status: dto.status,
+        mensagem_resposta: normalizeMessage(dto.mensagemResposta),
+      },
+    );
+  },
+
+  async approve(
+    eventoId: number,
+    usuarioId: number,
+    mensagemResposta?: string,
+  ): Promise<Participacao> {
+    return this.respond(eventoId, usuarioId, {
+      status: "APROVADO",
+      mensagemResposta,
+    });
+  },
+
+  async reject(
+    eventoId: number,
+    usuarioId: number,
+    mensagemResposta?: string,
+  ): Promise<Participacao> {
+    return this.respond(eventoId, usuarioId, {
+      status: "RECUSADO",
+      mensagemResposta,
+    });
+  },
+
+  async remove(eventoId: number, usuarioId: number): Promise<void> {
+    await api.delete<void>(`/participacoes/${eventoId}/${usuarioId}`);
   },
 };
+
+function normalizeMessage(message?: string) {
+  const trimmed = message?.trim();
+  return trimmed || undefined;
+}

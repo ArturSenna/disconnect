@@ -7,9 +7,11 @@ import java.util.Map;
 import com.disconnect.controller.AuthController;
 import com.disconnect.controller.AvaliacaoController;
 import com.disconnect.controller.EventoController;
+import com.disconnect.controller.ParticipacaoController;
 import com.disconnect.controller.UsuarioController;
 import com.disconnect.service.AvaliacaoService;
 import com.disconnect.service.EventoService;
+import com.disconnect.service.ParticipacaoService;
 import com.disconnect.service.UsuarioService;
 import com.disconnect.util.AppConfig;
 import com.google.gson.Gson;
@@ -38,11 +40,13 @@ public class Aplicacao {
         UsuarioService usuarioService = new UsuarioService();
         EventoService eventoService = new EventoService();
         AvaliacaoService avaliacaoService = new AvaliacaoService();
+        ParticipacaoService participacaoService = new ParticipacaoService();
 
         new AuthController(usuarioService, gson).registerRoutes();
         new UsuarioController(usuarioService, gson).registerRoutes();
         new EventoController(eventoService, gson).registerRoutes();
         new AvaliacaoController(avaliacaoService, gson).registerRoutes();
+        new ParticipacaoController(participacaoService, gson).registerRoutes();
 
         get("/health", (request, response) -> {
             response.status(200);
