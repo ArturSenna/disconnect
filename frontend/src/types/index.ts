@@ -52,11 +52,15 @@ export interface Evento {
 }
 
 export interface Participacao {
-  id: number;
-  convidado: Usuario;
+  idEvento: number;
+  idSolicitante: number;
+  solicitante: Usuario;
   evento: Evento;
   status: StatusParticipacao;
   dataSolicitacao: string;
+  mensagemSolicitacao?: string;
+  mensagemResposta?: string;
+  dataResposta?: string;
 }
 
 export interface Avaliacao {
@@ -148,6 +152,16 @@ export interface CreateAvaliacaoDTO {
 
 export interface CreateParticipacaoDTO {
   eventoId: number;
+  mensagemSolicitacao?: string;
+}
+
+export interface UpdateParticipacaoDTO {
+  mensagemSolicitacao?: string;
+}
+
+export interface ResponderParticipacaoDTO {
+  status: Exclude<StatusParticipacao, "PENDENTE">;
+  mensagemResposta?: string;
 }
 
 // --- API response wrappers ---

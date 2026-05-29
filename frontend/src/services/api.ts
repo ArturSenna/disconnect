@@ -20,6 +20,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       const errorData = await res.json();
       if (errorData.erro) {
         errorMessage = errorData.erro;
+      } else if (errorData.error) {
+        errorMessage = errorData.error;
       }
     } catch (e) {
       // Se não for JSON, tipo se for pq o servidor caiu, pega o texto puro

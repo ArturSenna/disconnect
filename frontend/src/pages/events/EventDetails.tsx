@@ -30,6 +30,10 @@ function getAvaliadorId(avaliacao: Avaliacao) {
   return avaliacao.avaliadorId ?? avaliacao.avaliador?.id;
 }
 
+function getParticipacaoKey(participacao: Participacao) {
+  return `${participacao.idEvento}-${participacao.idSolicitante}`;
+}
+
 export function EventDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
@@ -46,6 +50,9 @@ export function EventDetailsPage() {
   const [reviewNota, setReviewNota] = useState(5);
   const [reviewComentario, setReviewComentario] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [participacaoModalOpen, setParticipacaoModalOpen] = useState(false);
+  const [participacaoMessage, setParticipacaoMessage] = useState("");
+  const [submittingParticipacao, setSubmittingParticipacao] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -75,7 +82,12 @@ export function EventDetailsPage() {
   const confirmed = participacoes.filter((p) => p.status === "APROVADO");
   const pending = participacoes.filter((p) => p.status === "PENDENTE");
 
-  const alreadyJoined = participacoes.some((p) => p.convidado.id === user?.id);
+  const currentParticipation = user
+    ? participacoes.find((p) => p.idSolicitante === user.id)
+    : undefined;
+  const alreadyJoined = currentParticipation?.status === "APROVADO";
+  const requestPending = currentParticipation?.status === "PENDENTE";
+  const requestRejected = currentParticipation?.status === "RECUSADO";
   const currentUserReview = user
     ? avaliacoes.find((avaliacao) => getAvaliadorId(avaliacao) === user.id)
     : undefined;
@@ -106,28 +118,77 @@ export function EventDetailsPage() {
     setTimeout(() => setToast(null), 3000);
   }
 
-  async function handleJoin() {
+  async function refreshParticipacoes(eventoId?: number) {
+    const targetEventoId = eventoId ?? evento?.id;
+    if (!targetEventoId) return;
+    const parts = await participacaoService.listByEvento(targetEventoId);
+    setParticipacoes(parts);
+  }
+
+  function openParticipacaoModal() {
+    setParticipacaoMessage(currentParticipation?.mensagemSolicitacao ?? "");
+    setParticipacaoModalOpen(true);
+  }
+
+  async function handleSubmitParticipacao(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
     if (!evento || !user) return;
+
+    setSubmittingParticipacao(true);
     try {
-      await participacaoService.create({ eventoId: evento.id }, user.id);
-      showToast("Solicitação enviada!");
-      const parts = await participacaoService.listByEvento(evento.id);
-      setParticipacoes(parts);
+      if (requestPending) {
+        await participacaoService.update(evento.id, user.id, {
+          mensagemSolicitacao: participacaoMessage,
+        });
+        showToast("Solicitação atualizada.");
+      } else {
+        await participacaoService.create(
+          { eventoId: evento.id, mensagemSolicitacao: participacaoMessage },
+          user.id,
+        );
+        showToast("Solicitação enviada!");
+      }
+
+      setParticipacaoModalOpen(false);
+      setParticipacaoMessage("");
+      await refreshParticipacoes(evento.id);
     } catch (error) {
       showToast(
         error instanceof Error
           ? error.message
           : "Erro ao solicitar participação.",
       );
+    } finally {
+      setSubmittingParticipacao(false);
     }
   }
 
-  async function handleApprove(partId: number) {
+  async function handleRemoveParticipacao() {
+    if (!evento || !user || !currentParticipation) return;
+
     try {
-      await participacaoService.approve(partId);
+      await participacaoService.remove(evento.id, user.id);
+      showToast(
+        requestPending ? "Solicitação cancelada." : "Solicitação removida.",
+      );
+      await refreshParticipacoes(evento.id);
+    } catch (error) {
+      showToast(
+        error instanceof Error
+          ? error.message
+          : "Erro ao remover participação.",
+      );
+    }
+  }
+
+  async function handleApprove(participacao: Participacao) {
+    try {
+      await participacaoService.approve(
+        participacao.idEvento,
+        participacao.idSolicitante,
+      );
       showToast("Participante aprovado!");
-      const parts = await participacaoService.listByEvento(evento!.id);
-      setParticipacoes(parts);
+      await refreshParticipacoes(participacao.idEvento);
     } catch (error) {
       showToast(
         error instanceof Error
@@ -137,12 +198,14 @@ export function EventDetailsPage() {
     }
   }
 
-  async function handleReject(partId: number) {
+  async function handleReject(participacao: Participacao) {
     try {
-      await participacaoService.reject(partId);
+      await participacaoService.reject(
+        participacao.idEvento,
+        participacao.idSolicitante,
+      );
       showToast("Participante recusado.");
-      const parts = await participacaoService.listByEvento(evento!.id);
-      setParticipacoes(parts);
+      await refreshParticipacoes(participacao.idEvento);
     } catch (error) {
       showToast(
         error instanceof Error
@@ -335,19 +398,19 @@ export function EventDetailsPage() {
             <div className={styles.participantList}>
               {confirmed.map((p) => (
                 <Link
-                  key={p.id}
-                  to={`/profile/${p.convidado.id}`}
+                  key={getParticipacaoKey(p)}
+                  to={`/profile/${p.solicitante.id}`}
                   className={styles.participantCard}
                 >
                   <div className={styles.avatar}>
-                    {getInitials(p.convidado.nome)}
+                    {getInitials(p.solicitante.nome)}
                   </div>
-                  <div>
+                  <div className={styles.participantContent}>
                     <div className={styles.participantName}>
-                      {p.convidado.nome}
+                      {p.solicitante.nome}
                     </div>
                     <div className={styles.participantLogin}>
-                      @{p.convidado.login}
+                      @{p.solicitante.login}
                     </div>
                   </div>
                 </Link>
@@ -367,29 +430,37 @@ export function EventDetailsPage() {
 
             <div className={styles.participantList}>
               {pending.map((p) => (
-                <div key={p.id} className={styles.participantCard}>
+                <div
+                  key={getParticipacaoKey(p)}
+                  className={styles.participantCard}
+                >
                   <div className={styles.avatar}>
-                    {getInitials(p.convidado.nome)}
+                    {getInitials(p.solicitante.nome)}
                   </div>
-                  <div>
+                  <div className={styles.participantContent}>
                     <div className={styles.participantName}>
-                      {p.convidado.nome}
+                      {p.solicitante.nome}
                     </div>
                     <div className={styles.participantLogin}>
-                      @{p.convidado.login}
+                      @{p.solicitante.login}
                     </div>
+                    {p.mensagemSolicitacao && (
+                      <p className={styles.participantMessage}>
+                        {p.mensagemSolicitacao}
+                      </p>
+                    )}
                   </div>
                   <div className={styles.pendingActions}>
                     <button
                       className={styles.approveBtn}
-                      onClick={() => handleApprove(p.id)}
+                      onClick={() => handleApprove(p)}
                       title="Aprovar"
                     >
                       <span className="material-symbols-outlined">check</span>
                     </button>
                     <button
                       className={styles.rejectBtn}
-                      onClick={() => handleReject(p.id)}
+                      onClick={() => handleReject(p)}
                       title="Recusar"
                     >
                       <span className="material-symbols-outlined">close</span>
@@ -517,19 +588,118 @@ export function EventDetailsPage() {
                 Excluir
               </button>
             </>
-          ) : !alreadyJoined && !isPast ? (
-            <button className={styles.primaryBtn} onClick={handleJoin}>
+          ) : currentParticipation ? (
+            <div className={styles.requestPanel}>
+              <div>
+                <strong className={styles.requestStatus}>
+                  {alreadyJoined
+                    ? "Você já participa"
+                    : requestPending
+                      ? "Solicitação pendente"
+                      : "Solicitação recusada"}
+                </strong>
+                {currentParticipation.mensagemSolicitacao && (
+                  <p className={styles.requestText}>
+                    Sua mensagem: {currentParticipation.mensagemSolicitacao}
+                  </p>
+                )}
+                {currentParticipation.mensagemResposta && (
+                  <p className={styles.requestText}>
+                    Resposta: {currentParticipation.mensagemResposta}
+                  </p>
+                )}
+              </div>
+
+              {requestPending && !isPast && (
+                <div className={styles.requestActions}>
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={openParticipacaoModal}
+                  >
+                    <span className="material-symbols-outlined">edit</span>
+                    Editar mensagem
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.dangerBtn}
+                    onClick={handleRemoveParticipacao}
+                  >
+                    <span className="material-symbols-outlined">close</span>
+                    Cancelar solicitação
+                  </button>
+                </div>
+              )}
+
+              {requestRejected && !isPast && (
+                <div className={styles.requestActions}>
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={handleRemoveParticipacao}
+                  >
+                    <span className="material-symbols-outlined">delete</span>
+                    Remover solicitação
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : user && !isPast ? (
+            <button
+              className={styles.primaryBtn}
+              onClick={openParticipacaoModal}
+            >
               <span className="material-symbols-outlined">person_add</span>
               Participar
             </button>
-          ) : alreadyJoined ? (
-            <div className={styles.primaryBtn} style={{ cursor: "default" }}>
-              <span className="material-symbols-outlined">check_circle</span>
-              Você já participa
-            </div>
           ) : null}
         </div>
       </div>
+
+      <Modal
+        open={participacaoModalOpen}
+        onClose={() => {
+          if (!submittingParticipacao) setParticipacaoModalOpen(false);
+        }}
+      >
+        <form className={styles.reviewForm} onSubmit={handleSubmitParticipacao}>
+          <div>
+            <span className={styles.reviewFormEyebrow}>Participação</span>
+            <h2>
+              {requestPending ? "Editar solicitação" : "Solicitar participação"}
+            </h2>
+          </div>
+
+          <label
+            className={styles.reviewFormLabel}
+            htmlFor="participacaoMessage"
+          >
+            Mensagem
+          </label>
+          <textarea
+            id="participacaoMessage"
+            className={styles.reviewTextarea}
+            value={participacaoMessage}
+            onChange={(e) => setParticipacaoMessage(e.target.value)}
+            maxLength={300}
+            rows={5}
+            placeholder="Conte ao organizador por que você quer participar"
+          />
+
+          <button
+            type="submit"
+            className={styles.primaryBtn}
+            disabled={submittingParticipacao}
+          >
+            <span className="material-symbols-outlined">send</span>
+            {submittingParticipacao
+              ? "Enviando..."
+              : requestPending
+                ? "Salvar solicitação"
+                : "Enviar solicitação"}
+          </button>
+        </form>
+      </Modal>
 
       <Modal
         open={reviewModalOpen}
