@@ -26,6 +26,8 @@ const FREQ_LABELS: Record<string, string> = {
 
 const RATING_OPTIONS = [1, 2, 3, 4, 5];
 
+type ParticipacaoResponseAction = "APROVADO" | "RECUSADO";
+
 function getAvaliadorId(avaliacao: Avaliacao) {
   return avaliacao.avaliadorId ?? avaliacao.avaliador?.id;
 }
@@ -53,6 +55,13 @@ export function EventDetailsPage() {
   const [participacaoModalOpen, setParticipacaoModalOpen] = useState(false);
   const [participacaoMessage, setParticipacaoMessage] = useState("");
   const [submittingParticipacao, setSubmittingParticipacao] = useState(false);
+  const [responseTarget, setResponseTarget] = useState<Participacao | null>(
+    null,
+  );
+  const [responseAction, setResponseAction] =
+    useState<ParticipacaoResponseAction>("APROVADO");
+  const [responseMessage, setResponseMessage] = useState("");
+  const [submittingResponse, setSubmittingResponse] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -181,37 +190,42 @@ export function EventDetailsPage() {
     }
   }
 
-  async function handleApprove(participacao: Participacao) {
-    try {
-      await participacaoService.approve(
-        participacao.idEvento,
-        participacao.idSolicitante,
-      );
-      showToast("Participante aprovado!");
-      await refreshParticipacoes(participacao.idEvento);
-    } catch (error) {
-      showToast(
-        error instanceof Error
-          ? error.message
-          : "Erro ao aprovar participação.",
-      );
-    }
+  function openResponseModal(
+    participacao: Participacao,
+    action: ParticipacaoResponseAction,
+  ) {
+    setResponseTarget(participacao);
+    setResponseAction(action);
+    setResponseMessage("");
   }
 
-  async function handleReject(participacao: Participacao) {
+  async function handleSubmitResponse(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!responseTarget) return;
+
+    const target = responseTarget;
+    setSubmittingResponse(true);
     try {
-      await participacaoService.reject(
-        participacao.idEvento,
-        participacao.idSolicitante,
+      await participacaoService.respond(target.idEvento, target.idSolicitante, {
+        status: responseAction,
+        mensagemResposta: responseMessage,
+      });
+      showToast(
+        responseAction === "APROVADO"
+          ? "Participante aprovado!"
+          : "Participante recusado.",
       );
-      showToast("Participante recusado.");
-      await refreshParticipacoes(participacao.idEvento);
+      setResponseTarget(null);
+      setResponseMessage("");
+      await refreshParticipacoes(target.idEvento);
     } catch (error) {
       showToast(
         error instanceof Error
           ? error.message
-          : "Erro ao recusar participação.",
+          : "Erro ao responder participação.",
       );
+    } finally {
+      setSubmittingResponse(false);
     }
   }
 
@@ -453,14 +467,14 @@ export function EventDetailsPage() {
                   <div className={styles.pendingActions}>
                     <button
                       className={styles.approveBtn}
-                      onClick={() => handleApprove(p)}
+                      onClick={() => openResponseModal(p, "APROVADO")}
                       title="Aprovar"
                     >
                       <span className="material-symbols-outlined">check</span>
                     </button>
                     <button
                       className={styles.rejectBtn}
-                      onClick={() => handleReject(p)}
+                      onClick={() => openResponseModal(p, "RECUSADO")}
                       title="Recusar"
                     >
                       <span className="material-symbols-outlined">close</span>
@@ -697,6 +711,55 @@ export function EventDetailsPage() {
               : requestPending
                 ? "Salvar solicitação"
                 : "Enviar solicitação"}
+          </button>
+        </form>
+      </Modal>
+
+      <Modal
+        open={responseTarget !== null}
+        onClose={() => {
+          if (!submittingResponse) setResponseTarget(null);
+        }}
+      >
+        <form className={styles.reviewForm} onSubmit={handleSubmitResponse}>
+          <div>
+            <span className={styles.reviewFormEyebrow}>Solicitação</span>
+            <h2>
+              {responseAction === "APROVADO" ? "Aprovar" : "Recusar"}{" "}
+              {responseTarget?.solicitante.nome}
+            </h2>
+          </div>
+
+          <label className={styles.reviewFormLabel} htmlFor="responseMessage">
+            Mensagem de resposta
+          </label>
+          <textarea
+            id="responseMessage"
+            className={styles.reviewTextarea}
+            value={responseMessage}
+            onChange={(e) => setResponseMessage(e.target.value)}
+            maxLength={300}
+            rows={5}
+            placeholder="Escreva uma resposta opcional para o participante"
+          />
+
+          <button
+            type="submit"
+            className={
+              responseAction === "APROVADO"
+                ? styles.primaryBtn
+                : styles.dangerBtn
+            }
+            disabled={submittingResponse}
+          >
+            <span className="material-symbols-outlined">
+              {responseAction === "APROVADO" ? "check" : "close"}
+            </span>
+            {submittingResponse
+              ? "Enviando..."
+              : responseAction === "APROVADO"
+                ? "Aprovar solicitação"
+                : "Recusar solicitação"}
           </button>
         </form>
       </Modal>
