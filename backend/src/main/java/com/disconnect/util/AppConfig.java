@@ -2,6 +2,7 @@ package com.disconnect.util;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Locale;
 import java.util.Properties;
 
 public final class AppConfig {
@@ -13,11 +14,19 @@ public final class AppConfig {
     }
 
     public static String get(String key, String defaultValue) {
+        String envName = toEnvName(key);
+        String envValue = System.getenv(envName);
+
+        if (envValue != null && !envValue.isBlank()) {
+            return envValue.trim();
+        }
+
         return PROPERTIES.getProperty(key, defaultValue);
     }
 
     public static int getInt(String key, int defaultValue) {
-        String value = PROPERTIES.getProperty(key);
+        String value = get(key, null);
+
         if (value == null || value.isBlank()) {
             return defaultValue;
         }
@@ -27,6 +36,12 @@ public final class AppConfig {
         } catch (NumberFormatException e) {
             return defaultValue;
         }
+    }
+
+    private static String toEnvName(String key) {
+        return key.toUpperCase(Locale.ROOT)
+                .replace('.', '_')
+                .replace('-', '_');
     }
 
     private static Properties loadProperties() {
