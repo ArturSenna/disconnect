@@ -19,6 +19,7 @@ import com.disconnect.dto.EventoResponseDTO;
 import com.disconnect.dto.ia.EventoRecomendadoDTO;
 import com.disconnect.dto.ia.RascunhoEventoIaResponseDTO;
 import com.disconnect.dto.ia.RecomendacaoEventoResponseDTO;
+import com.disconnect.util.AppConfig;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -60,6 +61,13 @@ public class InteligenciaService {
                     List.of());
         }
 
+        if (isMockEnabled()) {
+            return new RecomendacaoEventoResponseDTO(
+                    false,
+                    "Modo demonstracao ativo. Recomendacoes geradas localmente sem consumir creditos de IA.",
+                    recomendarLocalmente(usuario, eventosCandidatos, limite));
+        }
+
         if (!claudeApiService.isConfigured()) {
             return new RecomendacaoEventoResponseDTO(
                     false,
@@ -97,19 +105,27 @@ public class InteligenciaService {
 
     public RascunhoEventoIaResponseDTO gerarRascunhoEvento(String textoLivre) {
         String texto = requireText(textoLivre, "Descreva a ideia do evento para a IA.");
+        List<Modalidade> modalidades = eventoDAO.listarModalidades();
+
+        if (isMockEnabled()) {
+            return gerarRascunhoMockado(texto, modalidades);
+        }
 
         if (!claudeApiService.isConfigured()) {
             throw new IllegalStateException(
                     "ANTHROPIC_API_KEY nao configurada no servidor. Configure a chave para gerar eventos com IA.");
         }
 
-        List<Modalidade> modalidades = eventoDAO.listarModalidades();
         String respostaTexto = claudeApiService.enviarMensagem(
                 systemPromptRascunhoEvento(),
                 userPromptRascunhoEvento(texto, modalidades),
                 1500);
 
         return montarRascunhoDaIa(respostaTexto, modalidades);
+    }
+
+    private boolean isMockEnabled() {
+        return AppConfig.getBoolean("ai.mock.enabled", false);
     }
 
     private int normalizarLimite(Integer limiteSolicitado) {
@@ -340,6 +356,202 @@ public class InteligenciaService {
         }
 
         return dto;
+    }
+
+    private RascunhoEventoIaResponseDTO gerarRascunhoMockado(String textoLivre, List<Modalidade> modalidades) {
+        Modalidade modalidade = escolherModalidadeMock(textoLivre, modalidades);
+
+        LocalDateTime dataSugerida = LocalDateTime.now()
+                .plusDays(7)
+                .withHour(9)
+                .withMinute(0)
+                .withSecond(0)
+                .withNano(0);
+
+        String modalidadeNome = modalidade != null ? modalidade.getNome() : "Atividade";
+        String nome = montarNomeMock(textoLivre, modalidadeNome);
+
+        RascunhoEventoIaResponseDTO dto = new RascunhoEventoIaResponseDTO();
+
+        dto.setNome(nome);
+        dto.setDescricao(montarDescricaoMock(textoLivre, modalidadeNome));
+        dto.setDataEvento(dataSugerida.toString());
+        dto.setLocal(inferirLocalMock(textoLivre));
+        dto.setFrequencia(FrequenciaEvento.UNICO);
+        dto.setCategoriaIds(modalidade != null ? List.of(modalidade.getId()) : new ArrayList<>());
+        dto.setFotoUrl(null);
+        dto.setDiasDaSemana(new ArrayList<>());
+        dto.setDiasDoMes(new ArrayList<>());
+        dto.setQuantMinimaPessoas(inferirQuantidadeMinimaMock(textoLivre));
+        dto.setQuantMaximaPessoas(inferirQuantidadeMaximaMock(textoLivre));
+        dto.setModalidadeHobby(modalidadeNome);
+        dto.setNivelDeHabilidade(inferirNivelMock(textoLivre));
+        dto.setStatus("Ativo");
+        dto.setGeradoPorIa(false);
+
+        dto.setAlertas(new ArrayList<>(List.of(
+                "Modo demonstracao ativo: este rascunho foi gerado localmente e nao consumiu creditos da Anthropic.",
+                "Revise data, horario, local e modalidade antes de criar o evento.")));
+
+        if (dto.getQuantMaximaPessoas() < dto.getQuantMinimaPessoas()) {
+            dto.setQuantMaximaPessoas(dto.getQuantMinimaPessoas() + 10);
+        }
+
+        return dto;
+    }
+
+    private Modalidade escolherModalidadeMock(String textoLivre, List<Modalidade> modalidades) {
+        if (modalidades == null || modalidades.isEmpty()) {
+            return null;
+        }
+
+        String texto = normalizar(textoLivre);
+
+        for (Modalidade modalidade : modalidades) {
+            String nome = normalizar(modalidade.getNome());
+            String categoria = normalizar(modalidade.getCategoria());
+
+            if (!nome.isBlank() && texto.contains(nome)) {
+                return modalidade;
+            }
+
+            if (!categoria.isBlank() && texto.contains(categoria)) {
+                return modalidade;
+            }
+        }
+
+        Map<String, List<String>> palavrasPorModalidade = new LinkedHashMap<>();
+
+        palavrasPorModalidade.put("corrida", List.of("corrida", "correr", "run", "pampulha", "maratona"));
+        palavrasPorModalidade.put("caminhada", List.of("caminhada", "caminhar", "trilha", "passeio"));
+        palavrasPorModalidade.put("futebol", List.of("futebol", "pelada", "bola", "society"));
+        palavrasPorModalidade.put("volei", List.of("volei", "vôlei", "volleyball"));
+        palavrasPorModalidade.put("basquete", List.of("basquete", "basket"));
+        palavrasPorModalidade.put("estudo",
+                List.of("estudo", "estudar", "ads", "programacao", "programação", "faculdade"));
+        palavrasPorModalidade.put("musica", List.of("musica", "música", "violao", "violão", "banda"));
+        palavrasPorModalidade.put("cinema", List.of("cinema", "filme", "filmes"));
+        palavrasPorModalidade.put("leitura", List.of("leitura", "livro", "clube do livro"));
+
+        for (Map.Entry<String, List<String>> entry : palavrasPorModalidade.entrySet()) {
+            boolean encontrouPalavra = entry.getValue().stream().anyMatch(texto::contains);
+
+            if (!encontrouPalavra) {
+                continue;
+            }
+
+            String alvo = normalizar(entry.getKey());
+
+            for (Modalidade modalidade : modalidades) {
+                String nome = normalizar(modalidade.getNome());
+                String categoria = normalizar(modalidade.getCategoria());
+
+                if (nome.contains(alvo) || alvo.contains(nome) || categoria.contains(alvo)) {
+                    return modalidade;
+                }
+            }
+        }
+
+        return modalidades.get(0);
+    }
+
+    private String montarNomeMock(String textoLivre, String modalidadeNome) {
+        String texto = textoLivre.trim();
+
+        if (texto.length() > 65) {
+            texto = texto.substring(0, 65).trim();
+        }
+
+        if (texto.isBlank()) {
+            return "Encontro de " + modalidadeNome;
+        }
+
+        String primeiraLetra = texto.substring(0, 1).toUpperCase();
+        String restante = texto.length() > 1 ? texto.substring(1) : "";
+
+        return primeiraLetra + restante;
+    }
+
+    private String montarDescricaoMock(String textoLivre, String modalidadeNome) {
+        return "Rascunho gerado em modo demonstracao a partir da descricao: \""
+                + textoLivre.trim()
+                + "\". A proposta foi classificada como uma atividade relacionada a "
+                + modalidadeNome
+                + ". Revise as informacoes antes de publicar.";
+    }
+
+    private String inferirLocalMock(String textoLivre) {
+        String texto = normalizar(textoLivre);
+
+        if (texto.contains("pampulha")) {
+            return "Lagoa da Pampulha - Belo Horizonte";
+        }
+
+        if (texto.contains("puc")
+                || texto.contains("coreu")
+                || texto.contains("coracao eucaristico")
+                || texto.contains("coração eucarístico")) {
+            return "PUC Minas - Coração Eucarístico";
+        }
+
+        if (texto.contains("praca") || texto.contains("praça")) {
+            return "Praça a definir";
+        }
+
+        if (texto.contains("parque")) {
+            return "Parque a definir";
+        }
+
+        return "Local a definir";
+    }
+
+    private String inferirNivelMock(String textoLivre) {
+        String texto = normalizar(textoLivre);
+
+        if (texto.contains("avancado")
+                || texto.contains("avançado")
+                || texto.contains("experiente")) {
+            return "Avançado";
+        }
+
+        if (texto.contains("intermediario")
+                || texto.contains("intermediário")) {
+            return "Intermediário";
+        }
+
+        return "Iniciante";
+    }
+
+    private Integer inferirQuantidadeMinimaMock(String textoLivre) {
+        String texto = normalizar(textoLivre);
+
+        if (texto.contains("dupla") || texto.contains("duplas")) {
+            return 2;
+        }
+
+        if (texto.contains("grupo pequeno")) {
+            return 3;
+        }
+
+        return 4;
+    }
+
+    private Integer inferirQuantidadeMaximaMock(String textoLivre) {
+        String texto = normalizar(textoLivre);
+
+        if (texto.contains("20")) {
+            return 20;
+        }
+
+        if (texto.contains("10")) {
+            return 10;
+        }
+
+        if (texto.contains("grupo pequeno")) {
+            return 8;
+        }
+
+        return 20;
     }
 
     private JsonObject parseJsonObject(String raw) {

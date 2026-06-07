@@ -5,6 +5,7 @@ import type {
   FrequenciaEvento,
   CreateEventoDTO,
   Evento,
+  RascunhoEventoIA,
 } from "@/types";
 import { categoriaService } from "@/services/categoriaService";
 import { uploadImage } from "@/services/cloudinaryService";
@@ -14,6 +15,7 @@ interface EventFormProps {
   title: string;
   initial?: Evento;
   onSubmit: (dto: CreateEventoDTO) => Promise<void>;
+  onGenerateAiDraft?: (texto: string) => Promise<RascunhoEventoIA>;
   submitLabel: string;
   successMessage: string;
   errorMessage: string;
@@ -114,6 +116,7 @@ export function EventForm({
   title,
   initial,
   onSubmit,
+  onGenerateAiDraft,
   submitLabel,
   successMessage,
   errorMessage,
@@ -162,6 +165,8 @@ export function EventForm({
   const maxParticipantsRef = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [generatingAiDraft, setGeneratingAiDraft] = useState(false);
 
   const categoriasAgrupadas = useMemo(
     () => agruparCategorias(categorias),
@@ -302,6 +307,95 @@ export function EventForm({
     );
   }
 
+  function selectModalidadeById(modalidadeId?: number) {
+    if (!modalidadeId) {
+      return;
+    }
+
+    const categoriaEncontrada = categoriasAgrupadas.find((categoria) =>
+      categoria.modalidades.some(
+        (modalidade) => modalidade.id === modalidadeId,
+      ),
+    );
+
+    if (!categoriaEncontrada) {
+      return;
+    }
+
+    setSelectedCategoria(categoriaEncontrada.nome);
+    setSelectedModalidadeId(String(modalidadeId));
+  }
+
+  function applyAiDraft(draft: RascunhoEventoIA) {
+    const { date, time } = splitDateTime(draft.dataEvento);
+
+    setNome(draft.nome ?? "");
+    setDescricao(draft.descricao ?? "");
+    setLocal(draft.local ?? "");
+    setDataEvento(date);
+    setHorarioEvento(time);
+    setFrequencia(draft.frequencia ?? "UNICO");
+    setDiasDaSemana(draft.diasDaSemana ?? []);
+    setDiasDoMes((draft.diasDoMes ?? []).join(", "));
+    setQuantMinimaPessoas(String(draft.quantMinimaPessoas ?? ""));
+    setQuantMaximaPessoas(String(draft.quantMaximaPessoas ?? ""));
+    setNivelDeHabilidade(draft.nivelDeHabilidade ?? "");
+    setFotoUrl(draft.fotoUrl ?? "");
+    setImagePreviewUrl(draft.fotoUrl ?? "");
+    selectModalidadeById(draft.categoriaIds?.[0]);
+
+    if (draft.alertas?.length) {
+      setToast({
+        message: `Rascunho gerado. Revise: ${draft.alertas.join(" ")}`,
+        type: "warning",
+      });
+      return;
+    }
+
+    setToast({
+      message: "Rascunho de evento gerado com IA. Revise antes de criar.",
+      type: "success",
+    });
+  }
+
+  async function handleGenerateAiDraft() {
+    if (!onGenerateAiDraft) {
+      return;
+    }
+
+    if (!aiPrompt.trim()) {
+      setToast({
+        message: "Descreva a ideia do evento para a IA.",
+        type: "warning",
+      });
+      return;
+    }
+
+    if (!categoriasAgrupadas.length) {
+      setToast({
+        message: "Aguarde o carregamento das categorias.",
+        type: "warning",
+      });
+      return;
+    }
+
+    setGeneratingAiDraft(true);
+    try {
+      const draft = await onGenerateAiDraft(aiPrompt.trim());
+      applyAiDraft(draft);
+    } catch (error) {
+      setToast({
+        message:
+          error instanceof Error
+            ? error.message
+            : "Erro ao gerar rascunho com IA.",
+        type: "error",
+      });
+    } finally {
+      setGeneratingAiDraft(false);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
@@ -419,6 +513,46 @@ export function EventForm({
 
       <main className={styles.mainContent}>
         <h1 className={styles.title}>{title}</h1>
+
+        {onGenerateAiDraft && !initial && (
+          <section className={styles.aiBox}>
+            <div className={styles.aiHeader}>
+              <span className={`material-symbols-outlined ${styles.aiIcon}`}>
+                auto_awesome
+              </span>
+              <div>
+                <h2 className={styles.aiTitle}>Criar evento com IA</h2>
+                <p className={styles.aiText}>
+                  Descreva a ideia do evento em linguagem natural. A IA
+                  preencherá um rascunho estruturado, e você revisa antes de
+                  criar.
+                </p>
+              </div>
+            </div>
+
+            <textarea
+              className={styles.aiTextarea}
+              value={aiPrompt}
+              onChange={(e) => setAiPrompt(e.target.value)}
+              rows={4}
+              placeholder="Ex: Quero organizar uma corrida leve na Pampulha sábado às 8h para iniciantes, com 5 a 20 pessoas."
+            />
+
+            <button
+              type="button"
+              className={styles.aiButton}
+              onClick={handleGenerateAiDraft}
+              disabled={generatingAiDraft}
+            >
+              <span className={`material-symbols-outlined ${styles.icon}`}>
+                {generatingAiDraft ? "hourglass_empty" : "auto_awesome"}
+              </span>
+              {generatingAiDraft
+                ? "Gerando rascunho..."
+                : "Gerar rascunho com IA"}
+            </button>
+          </section>
+        )}
 
         <form className={styles.form} onSubmit={handleSubmit}>
           <div className={styles.formGroup}>

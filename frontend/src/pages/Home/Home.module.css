@@ -15,3 +15,82 @@
   text-align: center;
   padding: var(--space-12);
 }
+
+.aiSection {
+  margin-bottom: var(--space-8);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid #e9ecef;
+}
+
+.aiSectionHeader {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  margin-bottom: var(--space-4);
+}
+
+.aiIcon {
+  font-size: 28px;
+  color: var(--color-primary);
+}
+
+.aiTitle {
+  font-size: var(--font-size-xl);
+  font-weight: 800;
+  margin: 0 0 var(--space-1);
+}
+
+.aiSubtitle {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.aiMessage {
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+.recommendationGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-5);
+}
+
+.recommendationCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.recommendationInfo {
+  padding: var(--space-4);
+  border: 1px solid #e9ecef;
+  border-radius: var(--radius-md);
+  background: #f8f9fa;
+}
+
+.recommendationInfo strong {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
+.recommendationInfo p {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text);
+  line-height: 1.45;
+}
+
+.recommendationInfo ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.recommendationInfo li + li {
+  margin-top: 4px;
+}
