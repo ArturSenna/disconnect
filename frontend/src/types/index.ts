@@ -178,3 +178,35 @@ export interface PaginatedResponse<T> {
   page: number;
   size: number;
 }
+
+export interface EventoRecomendadoIA {
+  evento: Evento;
+  pontuacao: number;
+  motivo: string;
+  sinais: string[];
+}
+
+export interface RecomendacoesIAResponse {
+  geradoPorIa: boolean;
+  mensagem: string;
+  recomendacoes: EventoRecomendadoIA[];
+}
+
+export interface RascunhoEventoIA {
+  nome: string;
+  descricao: string;
+  dataEvento: string;
+  local: string;
+  frequencia: FrequenciaEvento;
+  categoriaIds: number[];
+  fotoUrl?: string;
+  diasDaSemana?: string[];
+  diasDoMes?: number[];
+  quantMinimaPessoas: number;
+  quantMaximaPessoas: number;
+  modalidadeHobby?: string;
+  nivelDeHabilidade?: string;
+  status?: string;
+  alertas?: string[];
+  geradoPorIa?: boolean;
+}
